@@ -4,6 +4,11 @@ What changed in each ErgoTube build, newest first. Release APKs are on the [Rele
 
 Builds are numbered by `versionCode`. A release tag or APK name that contains `buildNN` is what the in-app update banner compares against.
 
+## Build 43 · 1.3.2 · 25 Nov 2026
+
+- **Downloads start on mobile data.** A download used to wait for Wi-Fi unless you found the switch in Settings; now it starts on any connection. Settings → Downloads still has «Download over Wi-Fi only» if you want to save mobile data.
+- Fullscreen sides show the **shimmering light** again (in night tones), instead of Build 42's plain black.
+
 ## Build 42 · 1.3.1 · 24 Nov 2026
 
 - Fullscreen video has **plain black sides**, like YouTube. On screens longer than 16:9 the glow from bright video edges no longer shows up as white bars.

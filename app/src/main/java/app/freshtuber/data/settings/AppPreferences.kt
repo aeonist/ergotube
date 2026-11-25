@@ -14,7 +14,7 @@ enum class AppFeature(val key: String, val default: Boolean) {
     /** A tap on the video in the portrait player shows YouTube's own controls over it. */
     YouTubeTapControls("youtube_tap_controls", false),
     ShortsTab("shorts_tab", true), ShortsInFeeds("shorts_in_feeds", false),
-    Notifications("new_video_notifications", true), DownloadsWifi("downloads_wifi", true), DynamicColor("dynamic_color", false),
+    Notifications("new_video_notifications", true), DownloadsWifi("downloads_wifi", false), DynamicColor("dynamic_color", false),
     /** Source Serif 4 everywhere; off switches to the system sans. */
     SerifFont("font_serif", true),
     /** Liquid drops bend the light behind them. */

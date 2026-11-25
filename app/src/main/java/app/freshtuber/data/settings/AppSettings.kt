@@ -38,7 +38,7 @@ class AppSettings @Inject constructor(
     }
     val backgroundPlayback: Flow<Boolean> = context.settingsStore.data.map { it[booleanPreferencesKey(AppFeature.BackgroundPlayback.key)] ?: true }
     val shortsEnabled: Flow<Boolean> = context.settingsStore.data.map { it[booleanPreferencesKey(AppFeature.ShortsTab.key)] ?: true }
-    val downloadWifiOnly: Flow<Boolean> = context.settingsStore.data.map { it[booleanPreferencesKey(AppFeature.DownloadsWifi.key)] ?: true }
+    val downloadWifiOnly: Flow<Boolean> = context.settingsStore.data.map { it[booleanPreferencesKey(AppFeature.DownloadsWifi.key)] ?: AppFeature.DownloadsWifi.default }
     val downloadQuality: Flow<Int> = context.settingsStore.data.map { it[DOWNLOAD_QUALITY]?.coerceIn(144, 4320) ?: 720 }
     suspend fun setFeature(feature: AppFeature, enabled: Boolean) { context.settingsStore.edit { it[booleanPreferencesKey(feature.key)] = enabled } }
     suspend fun setMotion(motion: BackgroundMotion) { context.settingsStore.edit { it[MOTION] = motion.name } }

@@ -4,9 +4,10 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AppPreferencesTest {
-    @Test fun `defaults avoid mobile downloads and mixed-in shorts`() {
+    @Test fun `defaults download on any network and avoid mixed-in shorts`() {
         val settings = AppPreferences()
-        assertTrue(settings.enabled(AppFeature.DownloadsWifi))
+        // Since build 43 a download starts on mobile data too; Wi-Fi only is opt-in.
+        assertFalse(settings.enabled(AppFeature.DownloadsWifi))
         assertFalse(settings.enabled(AppFeature.ShortsInFeeds))
         // Since build 32 lists read top to bottom unless switched off; YouTube's tap controls are opt-in.
         assertTrue(settings.enabled(AppFeature.TraditionalScroll))
