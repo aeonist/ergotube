@@ -113,7 +113,12 @@ data class PlayerState(
     val history: List<String> = emptyList(),
     /** SponsorBlock segments of [nowPlaying] for the timeline, skipped or only marked. */
     val segments: List<SkipSegment> = emptyList(),
+    /** The countdown to the next video after this one ended; null when none is running. */
+    val autoNext: AutoNext? = null,
 )
+
+/** The card over an ended video: [video] starts in [secondsLeft] seconds unless the user closes it. */
+data class AutoNext(val video: VideoSummary, val secondsLeft: Int)
 
 /** Something the user should briefly see, e.g. a skipped sponsor segment. */
 sealed interface PlayerEvent {
@@ -318,6 +323,7 @@ class PlayerController @Inject constructor(
     private var frameReported = false
     private var tickJob: Job? = null
     private var sleepJob: Job? = null
+    private var autoNextJob: Job? = null
     private var reportedWatch = false
     /** Decoders (by name) that failed on this device during this run. */
     private val failedDecoders: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
@@ -343,6 +349,8 @@ class PlayerController @Inject constructor(
 
         override fun onPlaybackStateChanged(playbackState: Int) {
             if (playbackState == Player.STATE_ENDED) onEnded()
+            // Seeking back or replaying an ended video takes the countdown away.
+            else if (_state.value.autoNext != null && playbackState != Player.STATE_IDLE) cancelAutoNext()
         }
 
         override fun onPlayerError(error: PlaybackException) {
@@ -426,6 +434,7 @@ class PlayerController @Inject constructor(
         }
         if (!isShort) parked = null
         if (requestedId == videoId && (_state.value.nowPlaying?.videoId == videoId || _state.value.loadingId == videoId) && _state.value.error == null) return
+        cancelAutoNext()
         if (playlistVideo != null && playlistVideo != videoId) {
             playlist = emptyList()
             playlistVideo = null
@@ -849,6 +858,7 @@ class PlayerController @Inject constructor(
         prefetchIds = emptyList()
         parked = null
         sleepJob?.cancel()
+        autoNextJob?.cancel()
         player.stop()
         player.clearMediaItems()
         resolved = null
@@ -990,8 +1000,36 @@ class PlayerController @Inject constructor(
             return
         }
         scope.launch {
-            if (!_state.value.repeat && settings.autoplayNext.first()) playNext()
+            if (!_state.value.repeat && settings.autoplayNext.first()) startAutoNext()
         }
+    }
+
+    /** Shows the next video over the ended one and starts it after [AUTO_NEXT_SECONDS], like YouTube. */
+    private fun startAutoNext() {
+        val next = _state.value.queue.firstOrNull() ?: return
+        autoNextJob?.cancel()
+        autoNextJob = scope.launch {
+            for (left in AUTO_NEXT_SECONDS downTo 1) {
+                _state.update { it.copy(autoNext = AutoNext(next, left)) }
+                delay(1_000)
+            }
+            _state.update { it.copy(autoNext = null) }
+            playNext()
+        }
+    }
+
+    /** The card's close button: the next video does not start; the ended one stays on screen. */
+    fun cancelAutoNext() {
+        autoNextJob?.cancel()
+        autoNextJob = null
+        if (_state.value.autoNext != null) _state.update { it.copy(autoNext = null) }
+    }
+
+    /** The card itself: start the next video now instead of waiting. */
+    fun playAutoNextNow() {
+        if (_state.value.autoNext == null) return
+        cancelAutoNext()
+        playNext()
     }
 
     private fun savePosition() {
@@ -1021,6 +1059,7 @@ class PlayerController @Inject constructor(
 
     private companion object {
         const val MAX_HISTORY = 50
+        const val AUTO_NEXT_SECONDS = 5
         const val WARM_NEXT_MS = 25_000L
         /** How long a start waits for its own prefetch still in flight before reading the bytes itself. */
         const val START_PREFETCH_WAIT_MS = 800L

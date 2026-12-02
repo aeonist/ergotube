@@ -138,6 +138,8 @@
     <string name="player_sleep_off">Off</string>
     <string name="player_notify">Notifications</string>
     <string name="player_next">Next video</string>
+    <string name="player_auto_next">Next video in %d</string>
+    <string name="player_auto_next_cancel">Cancel next video</string>
     <string name="player_fullscreen">Full screen</string>
     <string name="player_exit_fullscreen">Exit full screen</string>
     <string name="player_close">Close player</string>

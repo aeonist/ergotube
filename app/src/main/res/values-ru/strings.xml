@@ -138,6 +138,8 @@
     <string name="player_sleep_off">Выкл.</string>
     <string name="player_notify">Уведомления</string>
     <string name="player_next">Следующее видео</string>
+    <string name="player_auto_next">Следующее видео через %d</string>
+    <string name="player_auto_next_cancel">Не включать следующее видео</string>
     <string name="player_fullscreen">Во весь экран</string>
     <string name="player_exit_fullscreen">Выйти из полноэкранного режима</string>
     <string name="player_close">Закрыть плеер</string>

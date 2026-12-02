@@ -4,6 +4,10 @@ What changed in each ErgoTube build, newest first. Release APKs are on the [Rele
 
 Builds are numbered by `versionCode`. A release tag or APK name that contains `buildNN` is what the in-app update banner compares against.
 
+## Build 44 · test · 2 Dec 2026
+
+- **Up next card.** When a video ends with autoplay on, a card counts down 5 seconds to the next video. Tap it to play now, or tap the cross to stay on the video that ended. Seeking, replaying or opening another video cancels it.
+
 ## Build 43 · 1.3.2 · 25 Nov 2026
 
 - **Downloads start on mobile data.** A download used to wait for Wi-Fi unless you found the switch in Settings; now it starts on any connection. Settings → Downloads still has «Download over Wi-Fi only» if you want to save mobile data.

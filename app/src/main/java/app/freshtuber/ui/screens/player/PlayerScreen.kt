@@ -412,6 +412,10 @@ fun PlayerScreen(
             // portrait layout, which has neither, keeps it over the picture.
             if (classic && !inPip && !tabletop && !fullscreen && now?.isLive != true) PlaybackTime(rememberProgress(viewModel.player), padUi.scrubMs,
                 Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 56.dp))
+            // After the video ends: the next one in a few seconds, with a cross that cancels it.
+            val autoNext = playerState.autoNext?.takeIf { now?.videoId == viewModel.videoId }
+            if (autoNext != null && !inPip && !tabletop) AutoNextCard(autoNext, onPlayNow = controller::playAutoNextNow,
+                onCancel = controller::cancelAutoNext, left = left)
         }
         // Below the fold the controls get the whole lower half.
         if (tabletop && !inPip) fullControls(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(belowHinge), true)
