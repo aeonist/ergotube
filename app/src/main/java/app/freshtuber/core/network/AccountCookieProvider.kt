@@ -24,6 +24,9 @@ class AccountCookieProvider @Inject constructor(
         return cookies.entries.joinToString("; ") { "${it.key}=${it.value}" }.ifEmpty { null }
     }
 
+    /** Whether there is an account whose cookies [withAccountCookies] can send. */
+    val signedIn: Boolean get() = !sessions.current.active?.cookies.isNullOrEmpty()
+
     fun <T> withAccountCookies(block: () -> T): T {
         enabled.set(true)
         try {

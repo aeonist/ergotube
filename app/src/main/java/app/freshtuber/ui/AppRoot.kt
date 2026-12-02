@@ -270,6 +270,8 @@ fun AppRoot(inPictureInPicture: Boolean, viewModel: MainViewModel = hiltViewMode
                 }
                 is app.freshtuber.player.music.MusicEvent.Skipped -> messages.show(resources.getQuantityString(R.plurals.music_skipped, event.count, event.count))
                 app.freshtuber.player.music.MusicEvent.Failed -> messages.show(resources.getString(R.string.music_failed))
+                is app.freshtuber.player.music.MusicEvent.Blocked -> messages.show(resources.getString(
+                    if (event.botCheck) R.string.music_blocked_bot else R.string.music_blocked_network))
             }
         }
     }

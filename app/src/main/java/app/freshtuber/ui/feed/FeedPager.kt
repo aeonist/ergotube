@@ -20,15 +20,17 @@ import kotlinx.coroutines.sync.withPermit
 import org.schabi.newpipe.extractor.exceptions.ReCaptchaException
 import java.io.IOException
 
-enum class LoadError { Network, Captcha, SessionExpired, TooManyActions, Unknown }
+enum class LoadError { Network, Captcha, BotCheck, SessionExpired, TooManyActions, Unknown }
 
-fun Throwable.toLoadError(): LoadError = when (this) {
-    is ReCaptchaException, is InnerTubeException.RateLimited -> LoadError.Captcha
-    is InnerTubeException.SessionExpired -> LoadError.SessionExpired
-    is TooManyActionsException -> LoadError.TooManyActions
+fun Throwable.toLoadError(): LoadError = when {
+    this is ReCaptchaException || this is InnerTubeException.RateLimited -> LoadError.Captcha
+    // Not a dead connection: YouTube refuses streams to this address (often a VPN).
+    app.freshtuber.player.BotCheck.matches(this) -> LoadError.BotCheck
+    this is InnerTubeException.SessionExpired -> LoadError.SessionExpired
+    this is TooManyActionsException -> LoadError.TooManyActions
     // YouTube answered, so the connection is fine; it refused or changed something.
-    is InnerTubeException.Http, is InnerTubeException.BadResponse -> LoadError.Unknown
-    is IOException -> LoadError.Network
+    this is InnerTubeException.Http || this is InnerTubeException.BadResponse -> LoadError.Unknown
+    this is IOException -> LoadError.Network
     else -> LoadError.Unknown
 }
 

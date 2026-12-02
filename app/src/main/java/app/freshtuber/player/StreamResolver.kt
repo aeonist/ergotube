@@ -99,6 +99,19 @@ data class ResolvedVideo(
 class NothingPlayableException : Exception("No playable stream")
 
 /**
+ * YouTube's "Sign in to confirm you're not a bot": it refuses anonymous stream requests from
+ * this network address (often a VPN or a shared mobile address). Not a dead connection, and
+ * not a broken video: every other video fails the same way until the address or account changes.
+ */
+object BotCheck {
+    fun matches(error: Throwable): Boolean = generateSequence(error) { it.cause }.take(6).any { e ->
+        e is org.schabi.newpipe.extractor.exceptions.ReCaptchaException ||
+            e.javaClass.simpleName == "SignInConfirmNotBotException" ||
+            e.message?.lowercase()?.let { "not a bot" in it || "not a robot" in it || "confirm you" in it } == true
+    }
+}
+
+/**
  * Streams come in two steps. First a single `player` request (NewPipeExtractor's visionOS
  * client, the one whose streams it plays), which is all YouTube's own apps need to start:
  * it gives the streams, captions and preview frames. NewPipeExtractor's full extraction
@@ -164,18 +177,40 @@ class StreamResolver @Inject constructor(
     suspend fun resolve(videoId: String, allowAccount: Boolean = true): ResolvedVideo {
         return try {
             anonymous.get(videoId)
-        } catch (e: AgeRestrictedContentException) {
-            if (!allowAccount) throw e
-            withContext(Dispatchers.IO) {
-                accountCookies.withAccountCookies {
-                    StreamInfo.getInfo(ServiceList.YouTube, "https://www.youtube.com/watch?v=$videoId").toResolved(videoId)
-                }
-            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            val age = e is AgeRestrictedContentException
+            // Age limits always need the account; a bot check (YouTube refusing anonymous
+            // requests from this address, typical behind a VPN) is retried with it when signed in.
+            if (!allowAccount || !(age || (BotCheck.matches(e) && accountCookies.signedIn))) throw e
+            withAccount(videoId, audioOnly = false, original = e)
         }
     }
 
-    /** Music always resolves anonymously and requires a standalone audio track. */
-    suspend fun resolveAudio(videoId: String): ResolvedVideo = music.get(videoId)
+    /** Music resolves anonymously; only a bot check is retried with the account. */
+    suspend fun resolveAudio(videoId: String): ResolvedVideo = try {
+        music.get(videoId)
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        if (!BotCheck.matches(e) || !accountCookies.signedIn) throw e
+        withAccount(videoId, audioOnly = true, original = e)
+    }
+
+    private suspend fun withAccount(videoId: String, audioOnly: Boolean, original: Exception): ResolvedVideo =
+        withContext(Dispatchers.IO) {
+            try {
+                accountCookies.withAccountCookies {
+                    StreamInfo.getInfo(ServiceList.YouTube, "https://www.youtube.com/watch?v=$videoId").toResolved(videoId, audioOnly)
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Still refused: the anonymous answer says best what went wrong.
+                if (BotCheck.matches(e)) throw original else throw e
+            }
+        }
 
     fun invalidate(videoId: String) {
         anonymous.invalidate(videoId)

@@ -80,6 +80,7 @@
     <string name="action_cancel">Отмена</string>
     <string name="error_network">Нет связи с YouTube. Проверь интернет и попробуй ещё раз.</string>
     <string name="error_captcha">YouTube просит подтвердить, что ты не робот. Подожди немного и попробуй снова.</string>
+    <string name="error_bot_check">YouTube принял этот интернет за робота и не отдаёт видео. Так часто бывает с VPN: выключи его и попробуй ещё раз.</string>
     <string name="error_session_expired">YouTube больше не принимает твой вход. Войди заново.</string>
     <string name="error_too_many_actions">Слишком много действий за короткое время. Сделай паузу на несколько минут, так безопаснее для аккаунта.</string>
     <string name="error_unknown">Что-то пошло не так. Попробуй ещё раз.</string>
@@ -321,6 +322,8 @@
         <item quantity="other">Пропущено %d песни: недоступны</item>
     </plurals>
     <string name="music_failed">Не получилось включить песню</string>
+    <string name="music_blocked_bot">YouTube не отдаёт песни через этот интернет. Так часто бывает с VPN: выключи его и включи музыку снова.</string>
+    <string name="music_blocked_network">Песни не грузятся: связь слишком слабая. Музыка остановлена, попробуй чуть позже.</string>
     <string name="music_line_open">Открыть плеер</string>
     <string name="music_line_hint">Вверх — открыть, вбок — другая песня, вниз — остановить</string>
     <string name="music_listen_title">Слушать</string>

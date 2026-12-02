@@ -80,6 +80,7 @@
     <string name="action_cancel">Cancel</string>
     <string name="error_network">Can’t reach YouTube. Check your connection and try again.</string>
     <string name="error_captcha">YouTube wants to check you’re not a robot. Wait a bit and try again.</string>
+    <string name="error_bot_check">YouTube took this connection for a bot and won\'t serve videos. This often happens with a VPN: turn it off and try again.</string>
     <string name="error_session_expired">YouTube no longer accepts your sign-in. Sign in again.</string>
     <string name="error_too_many_actions">That’s a lot of actions in a short time. Take a break for a few minutes to keep your account safe.</string>
     <string name="error_unknown">Something went wrong. Try again.</string>
@@ -321,6 +322,8 @@
         <item quantity="other">Skipped %d songs: unavailable</item>
     </plurals>
     <string name="music_failed">Couldn\'t play this song</string>
+    <string name="music_blocked_bot">YouTube won\'t serve songs over this connection. This often happens with a VPN: turn it off and play again.</string>
+    <string name="music_blocked_network">Songs aren\'t loading: the connection is too weak. Music stopped, try again a bit later.</string>
     <string name="music_line_open">Open the player</string>
     <string name="music_line_hint">Swipe up to open, sideways for another song, down to stop</string>
     <string name="music_listen_title">Listen</string>

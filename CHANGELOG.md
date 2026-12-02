@@ -4,6 +4,13 @@ What changed in each ErgoTube build, newest first. Release APKs are on the [Rele
 
 Builds are numbered by `versionCode`. A release tag or APK name that contains `buildNN` is what the in-app update banner compares against.
 
+## Build 45 · 1.3.4 · 2 Dec 2026
+
+- **Works behind a VPN when signed in.** When YouTube refuses a connection as a bot («Sign in to confirm you're not a bot», common with a VPN), video and music try once more with your account. If that fails too, the app says the VPN is the likely cause instead of «Something went wrong».
+- **Music stops instead of skipping everything.** On a bot check or a dead connection the music player no longer runs through the whole list marking songs unavailable: it stops on the current song and says why. On a weak network it quietly retries once first.
+- The mini-player no longer shows «pause» on a song that never started.
+- The **Daily mix** collage shows one cover per artist, no repeated pictures.
+
 ## Build 44 · 1.3.3 · 2 Dec 2026
 
 - **Up next card.** When a video ends with autoplay on, a card counts down 5 seconds to the next video. Tap it to play now, or tap the cross to stay on the video that ended. Seeking, replaying or opening another video cancels it.

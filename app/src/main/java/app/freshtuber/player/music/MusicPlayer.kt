@@ -84,6 +84,11 @@ sealed interface MusicEvent {
     /** Music was stopped from the dock; it can come back with «Вернуть». */
     data object Stopped : MusicEvent
     data object Failed : MusicEvent
+    /**
+     * Songs cannot load at all right now, so music stopped instead of running through the list:
+     * YouTube refuses this address ([botCheck], often a VPN) or the connection is too weak.
+     */
+    data class Blocked(val botCheck: Boolean) : MusicEvent
 }
 
 /**
@@ -234,6 +239,8 @@ class MusicPlayer @Inject constructor(
             }
             // The song never took over from the video: the video simply goes on.
             if (pending != null) { abandonHandOver(pending); return }
+            // The connection, not the song: the next one would fail the same way.
+            if (track.isYouTube && error.errorCode in CONNECTION_ERRORS) { stopBlocked(botCheck = false); return }
             markUnavailable(track)
             skipUnavailable()
         }
@@ -505,9 +512,13 @@ class MusicPlayer @Inject constructor(
         _state.update { it.copy(buffering = true, playing = play, chapters = emptyList()) }
         loadJob = scope.launch {
             ensureSession()
-            val item = try { mediaItem(track) } catch (e: CancellationException) { throw e } catch (e: Exception) {
+            val item = try { patientMediaItem(track) } catch (e: CancellationException) { throw e } catch (e: Exception) {
                 if (BuildConfig.DEBUG) Log.w("MusicPlayer", "unavailable ${track.id}: ${e.javaClass.simpleName}")
                 handOver?.takeIf { keepHandOver && it.trackId == track.id }?.let { abandonHandOver(it); return@launch }
+                // YouTube refusing this address or a dead connection is not about this song:
+                // skipping would only mark the whole list unavailable in a few seconds.
+                val botCheck = app.freshtuber.player.BotCheck.matches(e)
+                if (track.isYouTube && (botCheck || e is java.io.IOException)) { stopBlocked(botCheck); return@launch }
                 markUnavailable(track)
                 skipUnavailable()
                 return@launch
@@ -568,7 +579,25 @@ class MusicPlayer @Inject constructor(
         player.stop()
         player.clearMediaItems()
         loaded = false
-        _state.update { it.copy(chapters = emptyList()) }
+        // A song that never loaded fires no player event, so the dock would keep showing «pause».
+        _state.update { it.copy(chapters = emptyList(), playing = false, buffering = false) }
+    }
+
+    /** Songs cannot load at all: stop on the current one (play tries again) and say why. */
+    private fun stopBlocked(botCheck: Boolean) {
+        skippedInRow = 0
+        clearPlayer()
+        _events.tryEmit(MusicEvent.Blocked(botCheck))
+    }
+
+    /** A slow mobile network often drops one lookup: one quiet second try before giving up. */
+    private suspend fun patientMediaItem(track: MusicTrack): MediaItem = try {
+        mediaItem(track)
+    } catch (e: java.io.IOException) {
+        if (!track.isYouTube) throw e
+        delay(1_000)
+        resolver.invalidate(track.videoId)
+        mediaItem(track)
     }
 
     @Throws(Exception::class)
@@ -576,7 +605,7 @@ class MusicPlayer @Inject constructor(
         val uri: String = when (track.source) {
             MusicSource.Phone -> track.uri ?: throw IllegalStateException("no uri")
             MusicSource.YouTube -> downloads.localAudio(track.videoId)?.second ?: track.uri?.takeIf(library::readable) ?: run {
-                if (!network.online.value) throw IllegalStateException("offline")
+                if (!network.online.value) throw java.io.IOException("offline")
                 val resolved = resolver.resolveAudio(track.videoId)
                 val economy = settings.preferences.first().musicQuality(network.wifi.value) == MusicQuality.Economy
                 (if (economy) resolved.economyAudioUrl else null) ?: resolved.audioUrl ?: throw IllegalStateException("no audio")
@@ -717,6 +746,11 @@ class MusicPlayer @Inject constructor(
         const val LONG_TRACK_MS = 20 * 60_000L
         val HEADPHONES = setOf(android.media.AudioDeviceInfo.TYPE_WIRED_HEADPHONES, android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET,
             android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, android.media.AudioDeviceInfo.TYPE_USB_HEADSET, 26 /* TYPE_BLE_HEADSET */)
+        /** The connection failed (after the quiet retry): stop rather than skip every song. */
+        val CONNECTION_ERRORS = setOf(
+            PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
+            PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT,
+        )
         val RETRYABLE = setOf(
             PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS,
             PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,

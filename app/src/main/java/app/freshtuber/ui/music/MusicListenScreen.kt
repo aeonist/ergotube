@@ -138,7 +138,11 @@ private fun DailyHero(home: HomeMusic, online: Boolean, left: Boolean, onPlay: (
     Surface(onClick = onPlay, enabled = enabled, modifier = Modifier.fillMaxWidth().alpha(if (online) 1f else 0.38f), shape = RoundedCornerShape(26.dp),
         color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.72f)) {
         val collage: @Composable () -> Unit = {
-            val covers = mix?.tracks.orEmpty().mapNotNull { it.artwork }.distinct().take(4)
+            // One cover per artist: songs of one album carry different addresses of the same art,
+            // so distinct addresses still showed the same picture two and four times.
+            val covers = mix?.tracks.orEmpty().filter { it.artwork != null }
+                .distinctBy { track -> track.artist?.trim()?.lowercase()?.takeIf(String::isNotEmpty) ?: track.artwork }
+                .mapNotNull { it.artwork }.take(4)
             Box(Modifier.size(156.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
                 if (covers.isEmpty()) {
                     if (home.dailyLoading && online) CircularProgressIndicator(Modifier.align(Alignment.Center))

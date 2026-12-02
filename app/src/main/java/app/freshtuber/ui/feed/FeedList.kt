@@ -235,6 +235,7 @@ fun LoadErrorState(
 fun LoadError.messageRes(): Int = when (this) {
     LoadError.Network -> R.string.error_network
     LoadError.Captcha -> R.string.error_captcha
+    LoadError.BotCheck -> R.string.error_bot_check
     LoadError.SessionExpired -> R.string.error_session_expired
     LoadError.TooManyActions -> R.string.error_too_many_actions
     LoadError.Unknown -> R.string.error_unknown
