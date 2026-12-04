@@ -25,12 +25,14 @@ class DownloadWorker(context: Context, parameters: WorkerParameters) : Coroutine
         if (!DownloadFiles.validId(videoId)) return Result.failure()
         return try {
             setForeground(foreground(null))
-            dependencies.downloads().transfer(videoId, id.toString(), kind) { item ->
+            dependencies.downloads().transfer(videoId, id.toString(), kind, runAttemptCount) { item ->
                 if (item.state == DownloadStatus.Complete) completed(item)
                 else try { NotificationManagerCompat.from(applicationContext).notify(notificationId, notification(item)) } catch (_: SecurityException) { }
             }
             Result.success()
         } catch (e: CancellationException) { throw e }
+        // A dropped connection on mobile data: try again when the network is back, resuming the partial file.
+        catch (_: RetryLater) { Result.retry() }
         catch (_: Exception) {
             dependencies.downloads().failedBeforeTransfer(videoId, id.toString(), kind)
             Result.failure()

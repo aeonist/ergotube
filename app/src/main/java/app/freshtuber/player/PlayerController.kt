@@ -207,6 +207,8 @@ class PlayerController @Inject constructor(
                 true,
             )
             .setHandleAudioBecomingNoisy(true)
+            // Background listening with the screen off: without it the phone may sleep mid-stream.
+            .setWakeMode(C.WAKE_MODE_NETWORK)
             .setSeekBackIncrementMs(SEEK_STEP_MS)
             .setSeekForwardIncrementMs(SEEK_STEP_MS)
             .build()
@@ -324,6 +326,7 @@ class PlayerController @Inject constructor(
     private var tickJob: Job? = null
     private var sleepJob: Job? = null
     private var autoNextJob: Job? = null
+    private val gapLock = GapLock(context, "video")
     private var reportedWatch = false
     /** Decoders (by name) that failed on this device during this run. */
     private val failedDecoders: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
@@ -457,6 +460,8 @@ class PlayerController @Inject constructor(
         extrasJob?.cancel()
         forceProgressive = false
         _state.update { it.copy(loadingId = videoId, error = null) }
+        // In the background (autoplay, the notification's Next) nothing else keeps the phone awake now.
+        gapLock.hold()
         loadJob = scope.launch {
             try {
                 val local = downloads.localVideo(videoId)
@@ -512,6 +517,8 @@ class PlayerController @Inject constructor(
             } catch (e: Exception) {
                 if (BuildConfig.DEBUG) Log.w("PlayerController", "load failed: ${e.javaClass.name}: ${e.message?.take(200)}")
                 _state.update { it.copy(loadingId = null, error = e.toLoadError()) }
+            } finally {
+                if (loadJob === coroutineContext[Job]) gapLock.release()
             }
         }
     }
@@ -1008,6 +1015,8 @@ class PlayerController @Inject constructor(
     private fun startAutoNext() {
         val next = _state.value.queue.firstOrNull() ?: return
         autoNextJob?.cancel()
+        // The countdown and the next lookup run with no player holding the phone awake.
+        gapLock.hold()
         autoNextJob = scope.launch {
             for (left in AUTO_NEXT_SECONDS downTo 1) {
                 _state.update { it.copy(autoNext = AutoNext(next, left)) }
@@ -1021,6 +1030,7 @@ class PlayerController @Inject constructor(
     /** The card's close button: the next video does not start; the ended one stays on screen. */
     fun cancelAutoNext() {
         autoNextJob?.cancel()
+        if (loadJob?.isActive != true) gapLock.release()
         autoNextJob = null
         if (_state.value.autoNext != null) _state.update { it.copy(autoNext = null) }
     }

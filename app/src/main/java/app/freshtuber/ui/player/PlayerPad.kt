@@ -131,7 +131,10 @@ fun PlayerPad(
     LaunchedEffect(ui.bubbleId) { if (ui.bubble != null && !ui.bubbleKeep) { delay(800); ui.hush() } }
 
     val toggle = {
-        if (progress.ended) { player.seekTo(0); player.play() } else if (player.isPlaying) player.pause() else player.play()
+        // The player's own state, not [progress]: the gesture handler keeps this lambda from the
+        // moment it started, and a Progress seen then (an ended video) would send every later
+        // Play/Pause back to the start.
+        if (player.playbackState == Player.STATE_ENDED) { player.seekTo(0); player.play() } else if (player.isPlaying) player.pause() else player.play()
     }
     // While buffering after a seek the video is still meant to play; show that, not ▶.
     val playing = progress.isPlaying || (progress.buffering && player.playWhenReady)

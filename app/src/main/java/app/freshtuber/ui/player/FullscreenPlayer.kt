@@ -128,7 +128,9 @@ fun FullscreenPlayer(
         val shownMs = ui.scrubMs ?: progress.positionMs
         val timeline = ui.timeline
         val fraction = if (durationMs > 0) timeline.positionOf(shownMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
-        val toggle = { if (progress.ended) { player.seekTo(0); player.play() } else if (player.isPlaying) player.pause() else player.play() }
+        // The player's own state, not [progress]: the gesture handler below keeps this lambda from
+        // when it started, and an ended video seen then would send every later Play/Pause to the start.
+        val toggle = { if (player.playbackState == Player.STATE_ENDED) { player.seekTo(0); player.play() } else if (player.isPlaying) player.pause() else player.play() }
 
         Box(Modifier.fillMaxSize().pointerInput(geo, live, gesturesEnabled, durationMs) {
             var pending: Job? = null

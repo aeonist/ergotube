@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Daily check that YouTube has not broken playback: real videos through both stream paths.
-# Exit 0 = OK, 1 = broken (see the report), 2 = the check itself could not run.
+# Exit 0 = OK, 1 = broken, 3 = slower than the recent runs (see the report), 2 = the check itself could not run.
 set -u
 cd "$(dirname "$0")/.."
 export JAVA_HOME=${JAVA_HOME:-/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home}
@@ -10,7 +10,9 @@ rm -f app/build/playback-check/report.txt
 code=$?
 if [ -f app/build/playback-check/report.txt ]; then
   cat app/build/playback-check/report.txt
-  grep -q "RESULT: OK" app/build/playback-check/report.txt && exit 0 || exit 1
+  grep -q "RESULT: OK" app/build/playback-check/report.txt && exit 0
+  grep -q "RESULT: SLOW" app/build/playback-check/report.txt && exit 3
+  exit 1
 fi
 echo "CHECK DID NOT RUN (gradle exit $code). Last lines of /tmp/ergotube-playback-gradle.log:"
 tail -40 /tmp/ergotube-playback-gradle.log

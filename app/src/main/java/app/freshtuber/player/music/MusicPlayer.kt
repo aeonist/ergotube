@@ -159,6 +159,7 @@ class MusicPlayer @Inject constructor(
     private var radioJob: Job? = null
     private var saveJob: Job? = null
     private var scanJob: Job? = null
+    private val gapLock = app.freshtuber.player.GapLock(context, "music")
     private var retried: String? = null
     private var skippedInRow = 0
     private var stoppedSnapshot: MusicQueue? = null
@@ -507,28 +508,39 @@ class MusicPlayer @Inject constructor(
         if (!keepHandOver) handOver = null
         loadJob?.cancel()
         nextJob?.cancel()
-        // The old song falls silent at once while the new one is looked up.
-        if (loaded) { player.stop(); player.clearMediaItems(); loaded = false }
+        // The old song falls silent at once while the new one is looked up. The player keeps an
+        // item meanwhile (the new song's name, not loaded yet): an empty player loses its
+        // notification and the service its foreground, and in the background the next song then
+        // never starts.
+        if (loaded) { player.stop(); loaded = false }
+        if (player.mediaItemCount > 0) player.setMediaItem(pendingItem(track))
         _state.update { it.copy(buffering = true, playing = play, chapters = emptyList()) }
+        // With the screen off nothing else keeps the phone awake during the lookup.
+        gapLock.hold()
         loadJob = scope.launch {
-            ensureSession()
-            val item = try { patientMediaItem(track) } catch (e: CancellationException) { throw e } catch (e: Exception) {
-                if (BuildConfig.DEBUG) Log.w("MusicPlayer", "unavailable ${track.id}: ${e.javaClass.simpleName}")
-                handOver?.takeIf { keepHandOver && it.trackId == track.id }?.let { abandonHandOver(it); return@launch }
-                // YouTube refusing this address or a dead connection is not about this song:
-                // skipping would only mark the whole list unavailable in a few seconds.
-                val botCheck = app.freshtuber.player.BotCheck.matches(e)
-                if (track.isYouTube && (botCheck || e is java.io.IOException)) { stopBlocked(botCheck); return@launch }
-                markUnavailable(track)
-                skipUnavailable()
-                return@launch
-            }
-            player.setMediaItem(item, startMs)
-            player.prepare()
-            player.playWhenReady = play
-            loaded = true
-            onSongStarted()
+            // A skip starts the next lookup from inside this one: only the latest lets go.
+            try { loadInto(track, startMs, play, keepHandOver) } finally { if (loadJob === coroutineContext[Job]) gapLock.release() }
         }
+    }
+
+    private suspend fun loadInto(track: MusicTrack, startMs: Long, play: Boolean, keepHandOver: Boolean) {
+        ensureSession()
+        val item = try { patientMediaItem(track) } catch (e: CancellationException) { throw e } catch (e: Exception) {
+            if (BuildConfig.DEBUG) Log.w("MusicPlayer", "unavailable ${track.id}: ${e.javaClass.simpleName}")
+            handOver?.takeIf { keepHandOver && it.trackId == track.id }?.let { abandonHandOver(it); return }
+            // YouTube refusing this address or a dead connection is not about this song:
+            // skipping would only mark the whole list unavailable in a few seconds.
+            val botCheck = app.freshtuber.player.BotCheck.matches(e)
+            if (track.isYouTube && (botCheck || e is java.io.IOException)) { stopBlocked(botCheck); return }
+            markUnavailable(track)
+            skipUnavailable()
+            return
+        }
+        player.setMediaItem(item, startMs)
+        player.prepare()
+        player.playWhenReady = play
+        loaded = true
+        onSongStarted()
     }
 
     private fun onSongStarted() {
@@ -576,6 +588,7 @@ class MusicPlayer @Inject constructor(
     private fun clearPlayer() {
         handOver = null
         loadJob?.cancel(); nextJob?.cancel(); tickJob?.cancel(); scanJob?.cancel()
+        gapLock.release()
         player.stop()
         player.clearMediaItems()
         loaded = false
@@ -587,6 +600,8 @@ class MusicPlayer @Inject constructor(
     private fun stopBlocked(botCheck: Boolean) {
         skippedInRow = 0
         clearPlayer()
+        // The song stays in the notification, paused: in the background that is where Play tries again.
+        queue.track?.let { player.playWhenReady = false; player.setMediaItem(pendingItem(it)) }
         _events.tryEmit(MusicEvent.Blocked(botCheck))
     }
 
@@ -613,6 +628,14 @@ class MusicPlayer @Inject constructor(
         }
         return item(track, uri)
     }
+
+    /**
+     * Stands in the stopped player while [track] is looked up, so the notification stays and
+     * already shows the coming song. Never prepared; its id is not a song's, so the
+     * transition listener leaves it alone.
+     */
+    private fun pendingItem(track: MusicTrack): MediaItem =
+        item(track, "").buildUpon().setUri(Uri.EMPTY).setMediaId(PENDING_PREFIX + track.id).build()
 
     private fun item(track: MusicTrack, uri: String): MediaItem {
         val metadata = MediaMetadata.Builder()
@@ -740,6 +763,7 @@ class MusicPlayer @Inject constructor(
 
     private companion object {
         const val STATE_KEY = "queue_v2"
+        const val PENDING_PREFIX = "pending:"
         const val FADE_MS = 30_000L
         const val MAX_SKIPS = 6
         /** Longer than this, a song is a mix: chapters and ±10 s. */

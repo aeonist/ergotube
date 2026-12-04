@@ -206,7 +206,12 @@ class Downloads @Inject constructor(
     }
 
     /** Runs under WorkManager cancellation; database generations prevent stale workers overwriting retries. */
-    suspend fun transfer(id: String, workId: String, kind: DownloadKind, progress: (Download) -> Unit) = withContext(Dispatchers.IO) {
+    /**
+     * [attempt] counts WorkManager's runs of this work. A network error (a dropped mobile connection,
+     * a Wi-Fi to mobile handover, a stalled read) leaves the download queued and throws [RetryLater]
+     * while [DownloadRetry] allows another attempt; the partial file is kept and continued.
+     */
+    suspend fun transfer(id: String, workId: String, kind: DownloadKind, attempt: Int = 0, progress: (Download) -> Unit) = withContext(Dispatchers.IO) {
         transfers.withPermit {
         fileLocks.getOrPut(kind.storageId(id)) { Mutex() }.withLock {
             val original = dao.get(id, kind)?.takeIf { it.workId == workId && it.state in listOf(DownloadStatus.Queued, DownloadStatus.Downloading) } ?: return@withLock
@@ -280,6 +285,10 @@ class Downloads @Inject constructor(
             } catch (e: Exception) {
                 if (app.freshtuber.BuildConfig.DEBUG) android.util.Log.w("Downloads", "Transfer failed: ${e.javaClass.simpleName}; cause=${e.cause?.javaClass?.simpleName}")
                 val error = when (e) { is UnsupportedDownload, is app.freshtuber.player.NothingPlayableException, is org.schabi.newpipe.extractor.exceptions.ContentNotAvailableException -> "unsupported"; is StorageFull -> "space"; is java.io.FileNotFoundException -> "storage"; else -> "network" }
+                if (DownloadRetry.shouldRetry(error, attempt)) {
+                    updateCurrent(item.copy(status = DownloadStatus.Queued.name, error = null, bytesDone = mediaBytes(folder(id, kind))))
+                    throw RetryLater(e)
+                }
                 updateCurrent(item.copy(status = DownloadStatus.Failed.name, error = error, bytesDone = mediaBytes(folder(id, kind))))
                 throw e
             }
@@ -341,3 +350,12 @@ const val EXPORTED = "audio.uri"
 
 class UnsupportedDownload : IOException("This stream cannot be downloaded")
 class StorageFull : IOException("Not enough storage")
+/** A network failure the worker should retry once a connection is back; the download stays queued. */
+class RetryLater(cause: Exception) : IOException("Retry after a network error", cause)
+
+/** How many times a download is retried after network errors before it shows as failed. */
+object DownloadRetry {
+    const val MAX_ATTEMPTS = 8
+    /** [attempt] is WorkManager's run count, 0 for the first run. */
+    fun shouldRetry(error: String, attempt: Int): Boolean = error == "network" && attempt + 1 < MAX_ATTEMPTS
+}

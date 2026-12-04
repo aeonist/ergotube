@@ -22,3 +22,6 @@ keystore.properties
 *.apk
 *.aab
 /signing/
+
+# Daily playback check timings (local)
+/.playback-check/

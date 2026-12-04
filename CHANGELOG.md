@@ -4,6 +4,12 @@ What changed in each ErgoTube build, newest first. Release APKs are on the [Rele
 
 Builds are numbered by `versionCode`. A release tag or APK name that contains `buildNN` is what the in-app update banner compares against.
 
+## Build 46 · 1.3.5 · 4 Dec 2026
+
+- **Background playback keeps going.** With the screen off, music no longer stops after a song or drops out of the notification: the player keeps the notification, showing the next song while it is looked up, and keeps the phone awake until it starts. Videos in the background move on to the next one the same way.
+- **Pause stays put.** After a video had ended once, Pause on the remote or in fullscreen could send the next video back to the start. Now it just pauses.
+- **Downloads survive a dropped connection.** When mobile data drops or Wi-Fi hands over to mobile, a download waits for the network and continues from where it stopped, instead of failing.
+
 ## Build 45 · 1.3.4 · 2 Dec 2026
 
 - **Works behind a VPN when signed in.** When YouTube refuses a connection as a bot («Sign in to confirm you're not a bot», common with a VPN), video and music try once more with your account. If that fails too, the app says the VPN is the likely cause instead of «Something went wrong».
